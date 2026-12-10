@@ -1,1413 +1,775 @@
 ﻿<!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Project 1 - Goods Out</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gadhvi Goods Out</title>
 
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.3/xlsx.full.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 
 
 <style>
-body{
-font-family:Arial;
-text-align:center;
-margin:15px;
-}
-
-
-input,button{
-padding:10px;
-margin:5px;
-text-transform:uppercase;
-}
-
-
-button{cursor:pointer}
-
-
-.table-container{overflow-x:auto}
-
-
-table{
-width:100%;
-border-collapse:collapse;
-margin-top:20px;
-min-width:1000px;
-}
-
-
-th,td{
-border:1px solid black;
-padding:8px;
-}
-
-
-th{background:#f4f4f4}
-
-
-.total-box{
-margin-top:10px;
-font-weight:bold;
-}
-
-
-.edit-mode{background:#fff3cd}
-
-
-#loginBox{
-max-width:350px;
-margin:50px auto;
-padding:20px;
-border:1px solid #ccc;
-border-radius:10px;
-}
-
-
-#loginBox input{
-width:90%;
-box-sizing:border-box;
-text-transform:none;
-}
-
-
-#loginMessage{
-color:red;
-font-weight:bold;
-overflow-wrap:anywhere;
-}
-
-
-#syncStatus{
-font-weight:bold;
-margin:10px;
-}
-
-
-#app{display:none}
-
-
-@media(max-width:600px){
-input,button{
-width:90%;
-box-sizing:border-box;
-}
+*{box-sizing:border-box}
+body{font-family:Arial,sans-serif;margin:0;padding:12px;background:#f3f5f7;color:#222}
+.container{max-width:950px;margin:auto}
+h2{text-align:center;margin:8px 0 16px}
+.card{background:white;padding:14px;border-radius:10px;margin-bottom:12px;box-shadow:0 2px 7px #0001}
+input,select,button{font-size:15px;padding:10px;border:1px solid #ccc;border-radius:6px}
+input,select{width:100%;margin:4px 0}
+button{cursor:pointer;background:#1769aa;color:white;border:0;margin:4px 2px}
+button.danger{background:#c62828}
+button.secondary{background:#555}
+button:disabled{opacity:.5}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.actions{display:flex;flex-wrap:wrap;gap:5px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stat{background:#eef4fa;padding:10px;border-radius:8px}
+.stat strong{display:block;font-size:20px;margin-top:5px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{border:1px solid #ddd;padding:7px;text-align:left}
+th{background:#eaf0f5}
+.table-wrap{overflow-x:auto}
+.entry{margin-bottom:8px;padding:10px;border:1px solid #ddd;border-radius:8px;background:#fff}
+.entry small{color:#555}
+.hidden{display:none!important}
+#message{padding:8px;color:#b00020;white-space:pre-wrap}
+#syncStatus{font-size:13px;color:#555;text-align:center;margin:8px}
+@media(max-width:550px){
+ .row{grid-template-columns:1fr}
+ .stats{grid-template-columns:repeat(3,1fr)}
+ .stat strong{font-size:16px}
 }
 </style>
 </head>
 
 
 <body>
+<div class="container">
 
 
 <!-- LOGIN -->
-
-
-<div id="loginBox">
-
-
-<h2>Goods Out Login</h2>
-
-
-<input type="email"
-id="emailInput"
-placeholder="Firebase Email"
-autocomplete="username">
-
-
-<input type="password"
-id="passwordInput"
-placeholder="Firebase Password"
-autocomplete="current-password">
-
-
-<button type="button" id="loginButton">Login</button>
-
-
-<p id="loginMessage"></p>
-
-
+<div class="card" id="loginPanel">
+<h2>Gadhvi Goods Out Login</h2>
+<input type="email" id="email" placeholder="Firebase email" autocomplete="username">
+<input type="password" id="password" placeholder="Firebase password" autocomplete="current-password">
+<button id="loginButton" style="width:100%">Login</button>
+<div id="message"></div>
 </div>
 
 
-<!-- MAIN APP -->
+<!-- APP -->
+<div id="appPanel" class="hidden">
 
 
-<div id="app">
-
-
-<h2>Project 1 - Goods Going Out</h2>
-
-
+<h2>Gadhvi Goods Out</h2>
 <div id="syncStatus">Connecting...</div>
 
 
-<input type="date" id="dateInput">
-
-
-<input list="villageList" id="villageInput" placeholder="Village">
-<datalist id="villageList"></datalist>
-
-
-<input type="number" id="weightInput" placeholder="Weight">
-
-
-<input type="number" id="receiptInput" placeholder="Receipt No">
-
-
-<input list="carList" id="carInput" placeholder="Car No">
-<datalist id="carList"></datalist>
-
-
-<br>
-
-
-<button type="button" onclick="addData()">Add</button>
-<button type="button" onclick="downloadExcel()">Download Excel</button>
-<button type="button" onclick="enableEditMode()">Enable Edit</button>
-<button type="button" onclick="verifyPassword(clearData)">Clear All</button>
-<button type="button" onclick="logout()">Logout</button>
-
-
-<br><br>
-
-
-<input type="text"
-id="searchInput"
-placeholder="Search or #exclude"
-onkeyup="renderTable()">
-
-
-<input type="date"
-id="fromDate"
-onchange="renderTable()">
-
-
-<input type="date"
-id="toDate"
-onchange="renderTable()">
-
-
-<div class="total-box">
-Total (All): <span id="totalAll">0</span>
-|
-Total (Filtered): <span id="totalFiltered">0</span>
-|
-Avg Last 10 Days: <span id="avg10">0</span>
+<div class="card">
+<div class="actions">
+<button onclick="logout()" class="danger">Logout</button>
+<button onclick="downloadExcel()">Download Excel</button>
+<button onclick="toggleEdit()">Enable Edit</button>
+<button onclick="clearAll()" class="danger">Clear All</button>
+</div>
 </div>
 
 
-<div class="table-container">
-<table>
-<thead>
-<tr>
-<th>Date</th>
-<th>Village</th>
-<th>Weight</th>
-<th>Receipt</th>
-<th>Car</th>
-</tr>
-</thead>
-<tbody id="dataList"></tbody>
-</table>
+<!-- ADD ENTRY -->
+<div class="card">
+<h3>Add Goods Out</h3>
+
+
+<div class="row">
+<div>
+<label>Date</label>
+<input type="date" id="date">
+</div>
+<div>
+<label>Village</label>
+<input list="villages" id="village" placeholder="Select or enter village">
+<datalist id="villages"></datalist>
+</div>
+<div>
+<label>Weight</label>
+<input type="number" id="weight" placeholder="Weight">
+</div>
+<div>
+<label>Receipt Number</label>
+<input type="text" id="receipt" placeholder="Receipt number">
+</div>
+<div>
+<label>Car Number</label>
+<input type="text" id="car" placeholder="Car number">
+</div>
 </div>
 
 
+<button onclick="addEntry()" style="width:100%">Add Entry</button>
+<div id="addMessage"></div>
+</div>
+
+
+<!-- FILTERS -->
+<div class="card">
+<h3>Search and Filter</h3>
+
+
+<input type="text" id="search" placeholder="Search village, receipt, car, weight. Use #word to exclude">
+
+
+<div class="row">
+<div>
+<label>From Date</label>
+<input type="date" id="fromDate">
+</div>
+<div>
+<label>To Date</label>
+<input type="date" id="toDate">
+</div>
+</div>
+
+
+<div class="actions">
+<button onclick="clearFilters()" class="secondary">Clear Filters</button>
+</div>
+</div>
+
+
+<!-- TOTALS -->
+<div class="card">
+<div class="stats">
+<div class="stat">Total All<strong id="totalAll">0</strong></div>
+<div class="stat">Filtered Total<strong id="totalFiltered">0</strong></div>
+<div class="stat">Entries<strong id="entryCount">0</strong></div>
+</div>
+<p>Average weight (last 10 days): <strong id="avg10">0</strong></p>
+</div>
+
+
+<!-- ENTRIES -->
+<div class="card">
+<h3>Goods Out Entries</h3>
+<div id="entries"></div>
+</div>
+
+
+</div>
 </div>
 
 
 <script>
-
-
 /* FIREBASE CONFIGURATION */
-
-
 const firebaseConfig = {
-apiKey: "AIzaSyCHuiFf74eM0NLELxfenxvdOiX4Bd0B-18",
-authDomain: "gadhvi-goods-in-c25ea.firebaseapp.com",
-databaseURL: "https://gadhvi-goods-in-c25ea-default-rtdb.asia-southeast1.firebasedatabase.app",
-projectId: "gadhvi-goods-in-c25ea",
-storageBucket: "gadhvi-goods-in-c25ea.firebasestorage.app",
-messagingSenderId: "1099101250569",
-appId: "1:1099101250569:web:db42bfa88ae502af7304d8"
+  apiKey: "AIzaSyCHuiFf74oM0NLELxfenxvdOiX4Bd0B-18",
+  authDomain: "gadhvi-goods-in-c25ea.firebaseapp.com",
+  databaseURL: "https://gadhvi-goods-in-c25ea-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "gadhvi-goods-in-c25ea",
+  storageBucket: "gadhvi-goods-in-c25ea.firebasestorage.app",
+  messagingSenderId: "1099101250569",
+  appId: "1:1099101250569:web:db42bfa88ae502af7304d8"
 };
+
+
+firebase.initializeApp(firebaseConfig);
+
+
+const auth = firebase.auth();
+const database = firebase.database();
+const entriesRef = database.ref("project1/entries");
 
 
 const STORAGE_KEY = "dataList";
-const QUEUE_KEY = "project1PendingOps";
 const PASSWORD = "3532";
 
 
-let auth;
-let database;
-let remoteRef;
-
-
-let editMode = false;
-let syncing = false;
-let syncStarted = false;
-
-
 const villageOrder = [
-"MUNDRA",
-"SADAU",
-"KAPAYA",
-"BAROI",
-"VANDH",
-"GOYAR",
-"SHEKHADIYA",
-"LUNI",
-"RAGA",
-"HAMIRAMORA",
-"MANGRA",
-"BORANA"
+ "MUNDRA","SADAU","KAPAYA","BAROI","VANDH","GOYAR",
+ "SHEKHADIYA","LUNI","RAGA","HAMIRAMORA","MANGRA","BORANA"
 ];
 
 
-let villageListData = [...villageOrder];
+let dataList = [];
+let editMode = false;
+let currentUser = null;
+let entriesListener = null;
+let isLoading = false;
 
 
+const $ = id => document.getElementById(id);
 
 
-/* INITIALIZE FIREBASE */
-
-
-try{
-
-
-if(!firebase.apps.length){
-firebase.initializeApp(firebaseConfig);
+function showMessage(message, isError=true){
+ $("message").style.color = isError ? "#b00020" : "green";
+ $("message").textContent = message;
 }
 
 
-auth = firebase.auth();
-database = firebase.database();
-
-
-remoteRef = database.ref("project1/entries");
-
-
-}catch(error){
-
-
-document.getElementById("loginMessage").textContent =
-"Firebase initialization error: " + error.message;
-
-
+function setToday(){
+ const today = new Date();
+ const localDate = new Date(today.getTime()-today.getTimezoneOffset()*60000)
+   .toISOString().slice(0,10);
+ $("date").value = localDate;
 }
-
-
-
-
-/* LOGIN BUTTON */
-
-
-document.getElementById("loginButton").addEventListener("click",login);
-
-
-document.getElementById("passwordInput").addEventListener("keydown",event=>{
-if(event.key==="Enter") login();
-});
-
-
-async function login(){
-
-
-const email = document.getElementById("emailInput").value.trim();
-const password = document.getElementById("passwordInput").value;
-
-
-const message = document.getElementById("loginMessage");
-const button = document.getElementById("loginButton");
-
-
-if(!auth){
-message.textContent="Firebase failed to initialize. Check internet connection.";
-return;
-}
-
-
-if(!email || !password){
-message.textContent="Enter email and password.";
-return;
-}
-
-
-button.disabled=true;
-button.textContent="Logging in...";
-message.style.color="blue";
-message.textContent="Connecting to Firebase...";
-
-
-try{
-
-
-await auth.signInWithEmailAndPassword(email,password);
-
-
-message.style.color="green";
-message.textContent="Login successful!";
-
-
-}catch(error){
-
-
-console.error("Firebase login error:",error);
-
-
-message.style.color="red";
-message.textContent=error.code + ": " + error.message;
-
-
-}finally{
-
-
-button.disabled=false;
-button.textContent="Login";
-
-
-}
-
-
-}
-
-
-
-
-/* AUTH STATE */
-
-
-auth.onAuthStateChanged(async user=>{
-
-
-if(user){
-
-
-document.getElementById("loginBox").style.display="none";
-document.getElementById("app").style.display="block";
-
-
-if(!syncStarted){
-syncStarted=true;
-await startSync();
-}
-
-
-}else{
-
-
-syncStarted=false;
-
-
-if(remoteRef){
-remoteRef.off();
-}
-
-
-document.getElementById("loginBox").style.display="block";
-document.getElementById("app").style.display="none";
-
-
-}
-
-
-});
-
-
-
-
-function logout(){
-auth.signOut();
-}
-
-
-
-
-/* LOCAL STORAGE */
 
 
 function makeId(){
-return "out_" + Date.now() + "_" +
-Math.random().toString(36).substring(2,9);
+ return Date.now().toString(36) + Math.random().toString(36).slice(2,9);
 }
 
 
-function getData(){
-
-
-let data=[];
-
-
-try{
-data=JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
-}catch(error){
-data=[];
+/* LOCAL STORAGE FORMAT:
+   [date, village, weight, receipt, car, id]
+*/
+function saveLocal(){
+ localStorage.setItem(STORAGE_KEY,JSON.stringify(dataList));
 }
 
 
-let changed=false;
-
-
-data=data.map(row=>{
-
-
-if(!Array.isArray(row)) return row;
-
-
-while(row.length<5) row.push("");
-
-
-if(!row[5]){
-row[5]=makeId();
-changed=true;
+function rowToObject(row){
+ if(!Array.isArray(row)) return null;
+ return {
+  id: String(row[5] || makeId()),
+  date: String(row[0] || ""),
+  village: String(row[1] || ""),
+  weight: Number(row[2]) || 0,
+  receipt: String(row[3] || ""),
+  car: String(row[4] || "")
+ };
 }
 
 
-return row;
-
-
-});
-
-
-if(changed){
-saveData(data);
+function objectToRow(item){
+ return [
+  item.date || "",
+  item.village || "",
+  Number(item.weight) || 0,
+  item.receipt || "",
+  item.car || "",
+  item.id
+ ];
 }
 
 
-return data;
-
-
+function normalizeFirebaseItem(item,id){
+ return {
+  id: String(item.id || id),
+  date: String(item.date || ""),
+  village: String(item.village || ""),
+  weight: Number(item.weight) || 0,
+  receipt: String(item.receipt || ""),
+  car: String(item.car || "")
+ };
 }
 
 
-function saveData(data){
-localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
+function sortData(){
+ dataList.sort((a,b)=>{
+  const dateCompare = String(b[0]).localeCompare(String(a[0]));
+  if(dateCompare) return dateCompare;
+
+
+  const ai = villageOrder.indexOf(String(a[1]).toUpperCase());
+  const bi = villageOrder.indexOf(String(b[1]).toUpperCase());
+  const av = ai === -1 ? 999 : ai;
+  const bv = bi === -1 ? 999 : bi;
+
+
+  if(av !== bv) return av-bv;
+  return String(a[3]).localeCompare(String(b[3]));
+ });
 }
 
 
+/* LOGIN */
+$("loginButton").addEventListener("click",login);
 
 
-/* OFFLINE QUEUE */
+async function login(){
+ const email = $("email").value.trim();
+ const password = $("password").value;
 
 
-function getQueue(){
+ if(!email || !password){
+  showMessage("Enter your email and password.");
+  return;
+ }
 
 
-try{
-return JSON.parse(localStorage.getItem(QUEUE_KEY)) || [];
-}catch(error){
-return [];
+ $("loginButton").disabled = true;
+ $("loginButton").textContent = "Logging in...";
+ showMessage("",false);
+
+
+ try{
+  await auth.signInWithEmailAndPassword(email,password);
+ }catch(error){
+  showMessage(error.code + ": " + error.message);
+ }finally{
+  $("loginButton").disabled = false;
+  $("loginButton").textContent = "Login";
+ }
 }
 
 
+async function logout(){
+ if(entriesListener){
+  entriesRef.off("value",entriesListener);
+  entriesListener = null;
+ }
+ await auth.signOut();
 }
 
 
-function saveQueue(queue){
-localStorage.setItem(QUEUE_KEY,JSON.stringify(queue));
-}
-
-
-function queueOperation(operation){
-
-
-let queue=getQueue();
-
-
-queue.push(operation);
-
-
-saveQueue(queue);
-
-
-flushQueue();
-
-
-}
-
-
-async function flushQueue(){
-
-
-if(!auth.currentUser || syncing || !navigator.onLine) return;
-
-
-syncing=true;
-updateSyncStatus();
-
-
-try{
-
-
-while(true){
-
-
-let queue=getQueue();
-
-
-if(queue.length===0) break;
-
-
-let operation=queue[0];
-
-
-if(operation.type==="upsert"){
-
-
-await remoteRef.child(operation.row[5]).set(operation.row);
-
-
-}else if(operation.type==="delete"){
-
-
-await remoteRef.child(operation.id).remove();
-
-
-}
-
-
-queue.shift();
-
-
-saveQueue(queue);
-
-
-}
-
-
-}catch(error){
-
-
-console.error("Sync error:",error);
-
-
-}finally{
-
-
-syncing=false;
-updateSyncStatus();
-
-
-}
-
-
-}
-
-
-window.addEventListener("online",flushQueue);
-
-
-
-
-/* FIREBASE SYNCHRONIZATION */
-
-
-async function startSync(){
-
-
-updateSyncStatus("Connecting to Firebase...");
-
-
-try{
-
-
-await migrateLocalData();
-
-
-remoteRef.on("value",snapshot=>{
-
-
-let remoteData=snapshot.val() || {};
-
-
-let rows=Object.values(remoteData).filter(row=>
-Array.isArray(row)
-);
-
-
-let queue=getQueue();
-
-
-queue.forEach(operation=>{
-
-
-if(operation.type==="upsert"){
-
-
-rows=rows.filter(row=>row[5]!==operation.row[5]);
-rows.push(operation.row);
-
-
-}else if(operation.type==="delete"){
-
-
-rows=rows.filter(row=>row[5]!==operation.id);
-
-
-}
-
-
-});
-
-
-saveData(rows);
-
-
-loadVillageList();
-renderTable();
-
-
-updateSyncStatus();
-
-
-},error=>{
-
-
-updateSyncStatus("Database error: "+error.message);
-
-
-});
-
-
-await flushQueue();
-
-
-}catch(error){
-
-
-console.error(error);
-
-
-updateSyncStatus("Sync error: "+error.message);
-
-
-}
-
-
-}
-
-
-
-
-/* FIRST LOGIN DATA MIGRATION */
-
-
+/* FIRST-TIME LOCAL DATA MIGRATION */
 async function migrateLocalData(){
+ try{
+  const snapshot = await entriesRef.once("value");
+  const remoteData = snapshot.val() || {};
 
 
-updateSyncStatus("Checking existing data...");
+  let localRows = [];
+  try{
+   localRows = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+  }catch(e){
+   localRows = [];
+  }
 
 
-let localData=getData();
+  if(!Array.isArray(localRows)) localRows = [];
 
 
-const snapshot=await remoteRef.once("value");
+  const updates = {};
 
 
-const remoteData=snapshot.val() || {};
+  localRows.forEach(row=>{
+   const item = rowToObject(row);
+   if(!item) return;
 
 
-let updates={};
+   if(!remoteData[item.id]){
+    updates[item.id] = item;
+   }
+  });
 
 
-localData.forEach(row=>{
+  if(Object.keys(updates).length){
+   await entriesRef.update(updates);
+  }
 
 
-if(!remoteData[row[5]]){
+  localStorage.setItem("project1FirebaseMigrated","true");
+ }catch(error){
+  console.error("Migration error:",error);
+  $("syncStatus").textContent = "Migration error: " + error.message;
+ }
+}
 
 
-updates[row[5]]=row;
+/* REAL-TIME FIREBASE SYNC */
+function startRealtimeSync(){
+ if(entriesListener){
+  entriesRef.off("value",entriesListener);
+ }
+
+
+ entriesListener = snapshot=>{
+  const remoteData = snapshot.val() || {};
+
+
+  dataList = Object.keys(remoteData).map(id=>
+   objectToRow(normalizeFirebaseItem(remoteData[id],id))
+  );
+
+
+  sortData();
+  saveLocal();
+  render();
+
+
+  $("syncStatus").textContent = "● Connected | Live sync enabled";
+  $("syncStatus").style.color = "green";
+ };
+
+
+ entriesRef.on("value",entriesListener,error=>{
+  $("syncStatus").textContent = "Sync error: " + error.message;
+  $("syncStatus").style.color = "red";
+ });
 
 
 }
 
 
+/* AUTH STATE */
+auth.onAuthStateChanged(async user=>{
+ currentUser = user;
+
+
+ if(user){
+  $("loginPanel").classList.add("hidden");
+  $("appPanel").classList.remove("hidden");
+  $("syncStatus").textContent = "Preparing sync...";
+
+
+  await migrateLocalData();
+  startRealtimeSync();
+ }else{
+  $("loginPanel").classList.remove("hidden");
+  $("appPanel").classList.add("hidden");
+  $("syncStatus").textContent = "Logged out";
+ }
 });
 
 
-if(Object.keys(updates).length){
+/* ADD ENTRY */
+async function addEntry(){
+ if(!currentUser) return;
 
 
-await remoteRef.update(updates);
+ const date = $("date").value;
+ const village = $("village").value.trim().toUpperCase();
+ const weight = Number($("weight").value);
+ const receipt = $("receipt").value.trim();
+ const car = $("car").value.trim().toUpperCase();
 
 
+ if(!date || !village || !receipt || !car || $("weight").value===""){
+  $("addMessage").textContent = "Please fill in all fields.";
+  return;
+ }
+
+
+ if(!Number.isFinite(weight) || weight<=0){
+  $("addMessage").textContent = "Enter a valid weight.";
+  return;
+ }
+
+
+ const duplicate = dataList.some(row=>
+  String(row[3]).trim().toLowerCase() === receipt.toLowerCase()
+ );
+
+
+ if(duplicate){
+  $("addMessage").textContent = "This receipt number already exists.";
+  return;
+ }
+
+
+ const item = {
+  id: makeId(),
+  date,
+  village,
+  weight,
+  receipt,
+  car
+ };
+
+
+ try{
+  await entriesRef.child(item.id).set(item);
+
+
+  $("village").value = "";
+  $("weight").value = "";
+  $("receipt").value = "";
+  $("car").value = "";
+  $("addMessage").textContent = "Entry saved successfully.";
+  setToday();
+  $("village").focus();
+ }catch(error){
+  $("addMessage").textContent = "Save failed: " + error.message;
+ }
 }
-
-
-}
-
-
-
-
-function updateSyncStatus(message){
-
-
-let status=document.getElementById("syncStatus");
-
-
-if(!status) return;
-
-
-if(message){
-status.textContent=message;
-return;
-}
-
-
-if(!navigator.onLine){
-
-
-status.textContent="Offline - Changes saved on this phone";
-
-
-}else if(syncing || getQueue().length){
-
-
-status.textContent="Syncing...";
-
-
-}else{
-
-
-status.textContent="Connected - Data synced";
-
-
-}
-
-
-}
-
-
-
-
-/* DATE AND VILLAGE LIST */
-
-
-function getToday(){
-
-
-let d=new Date();
-
-
-let offset=d.getTimezoneOffset();
-
-
-d=new Date(d.getTime()-offset*60000);
-
-
-return d.toISOString().split("T")[0];
-
-
-}
-
-
-function loadVillageList(){
-
-
-let list=document.getElementById("villageList");
-
-
-list.innerHTML="";
-
-
-villageListData.forEach(v=>{
-
-
-let opt=document.createElement("option");
-
-
-opt.value=v;
-
-
-list.appendChild(opt);
-
-
-});
-
-
-}
-
-
-window.onload=function(){
-
-
-let today=getToday();
-
-
-dateInput.value=today;
-fromDate.value=today;
-toDate.value=today;
-
-
-loadVillageList();
-renderTable();
-
-
-villageInput.addEventListener("change",()=>{
-weightInput.focus();
-});
-
-
-carInput.addEventListener("change",()=>{
-weightInput.focus();
-});
-
-
-};
-
-
-
-
-/* SORTING */
-
-
-function sortData(data){
-
-
-return data.sort((a,b)=>{
-
-
-if(a[0]!==b[0]){
-return a[0].localeCompare(b[0]);
-}
-
-
-let va=villageOrder.indexOf(a[1]);
-let vb=villageOrder.indexOf(b[1]);
-
-
-if(va===-1) va=999;
-if(vb===-1) vb=999;
-
-
-if(va!==vb){
-return va-vb;
-}
-
-
-return Number(a[3]||0)-Number(b[3]||0);
-
-
-});
-
-
-}
-
-
-
-
-/* SEARCH AND DATE FILTER */
-
-
-function getFilteredData(){
-
-
-let data=sortData(getData());
-
-
-let search=document.getElementById("searchInput").value.toLowerCase().trim();
-
-
-let from=document.getElementById("fromDate").value;
-let to=document.getElementById("toDate").value;
-
-
-let words=search.split(" ").filter(Boolean);
-
-
-let includeWords=words.filter(w=>!w.startsWith("#"));
-
-
-let excludeWords=words
-.filter(w=>w.startsWith("#"))
-.map(w=>w.substring(1));
-
-
-return data.filter(row=>{
-
-
-let text=row.join(" ").toLowerCase();
-
-
-for(let word of includeWords){
-if(!text.includes(word)) return false;
-}
-
-
-for(let word of excludeWords){
-if(text.includes(word)) return false;
-}
-
-
-if(from && row[0]<from) return false;
-if(to && row[0]>to) return false;
-
-
-return true;
-
-
-});
-
-
-}
-
-
-
-
-/* ADD DATA */
-
-
-function addData(){
-
-
-let data=getData();
-
-
-let village=document.getElementById("villageInput").value.toUpperCase().trim();
-
-
-let weight=document.getElementById("weightInput").value;
-let receipt=document.getElementById("receiptInput").value;
-let car=document.getElementById("carInput").value.toUpperCase().trim();
-let date=document.getElementById("dateInput").value;
-
-
-if(!date || !weight){
-alert("Date and Weight required");
-return;
-}
-
-
-if(receipt && data.some(row=>String(row[3])===String(receipt))){
-alert("Duplicate receipt!");
-return;
-}
-
-
-if(village && !villageListData.includes(village)){
-villageListData.push(village);
-loadVillageList();
-}
-
-
-let row=[
-date,
-village,
-weight,
-receipt,
-car,
-makeId()
-];
-
-
-data.push(row);
-
-
-saveData(data);
-
-
-queueOperation({
-type:"upsert",
-row:row
-});
-
-
-document.getElementById("villageInput").value="";
-document.getElementById("weightInput").value="";
-document.getElementById("receiptInput").value="";
-document.getElementById("carInput").value="";
-
-
-renderTable();
-
-
-}
-
-
-
-
-/* DISPLAY TABLE */
-
-
-function renderTable(){
-
-
-let tbody=document.getElementById("dataList");
-
-
-tbody.innerHTML="";
-
-
-let filtered=getFilteredData();
-
-
-filtered.forEach(row=>{
-
-
-let tr=document.createElement("tr");
-
-
-for(let colIndex=0;colIndex<5;colIndex++){
-
-
-let td=document.createElement("td");
-
-
-if(editMode){
-
-
-let input=document.createElement("input");
-
-
-input.value=row[colIndex] || "";
-input.dataset.id=row[5];
-input.dataset.col=colIndex;
-
-
-td.appendChild(input);
-
-
-td.classList.add("edit-mode");
-
-
-}else{
-
-
-td.textContent=row[colIndex] || "";
-
-
-}
-
-
-tr.appendChild(td);
-
-
-}
-
-
-tbody.appendChild(tr);
-
-
-});
-
-
-if(editMode){
-
-
-let tr=document.createElement("tr");
-
-
-let td=document.createElement("td");
-
-
-td.colSpan=5;
-
-
-let button=document.createElement("button");
-
-
-button.textContent="Save All Changes";
-
-
-button.onclick=saveAllEdits;
-
-
-td.appendChild(button);
-
-
-tr.appendChild(td);
-
-
-tbody.appendChild(tr);
-
-
-}
-
-
-updateTotal();
-
-
-}
-
-
 
 
 /* EDIT MODE */
+async function toggleEdit(){
+ if(!editMode){
+  const password = prompt("Enter password to enable editing:");
+  if(password !== PASSWORD){
+   alert("Incorrect password.");
+   return;
+  }
+  editMode = true;
+  render();
+  return;
+ }
 
 
-function enableEditMode(){
-
-
-verifyPassword(()=>{
-
-
-editMode=true;
-
-
-renderTable();
-
-
-});
-
-
+ editMode = false;
+ render();
 }
 
 
-function saveAllEdits(){
+async function saveEdit(id){
+ const date = $("editDate_"+id).value;
+ const village = $("editVillage_"+id).value.trim().toUpperCase();
+ const weight = Number($("editWeight_"+id).value);
+ const receipt = $("editReceipt_"+id).value.trim();
+ const car = $("editCar_"+id).value.trim().toUpperCase();
 
 
-let data=getData();
+ if(!date || !village || !receipt || !car || !Number.isFinite(weight) || weight<=0){
+  alert("Please enter valid values in all fields.");
+  return;
+ }
 
 
-let inputs=document.querySelectorAll("#dataList input");
+ const duplicate = dataList.some(row=>
+  row[5] !== id &&
+  String(row[3]).trim().toLowerCase() === receipt.toLowerCase()
+ );
 
 
-let changedRows={};
+ if(duplicate){
+  alert("This receipt number already exists.");
+  return;
+ }
 
 
-inputs.forEach(input=>{
+ const item = {id,date,village,weight,receipt,car};
 
 
-let id=input.dataset.id;
-
-
-let col=parseInt(input.dataset.col);
-
-
-let index=data.findIndex(row=>row[5]===id);
-
-
-if(index!==-1){
-
-
-data[index][col]=input.value.toUpperCase();
-
-
-changedRows[id]=data[index];
-
-
+ try{
+  await entriesRef.child(id).set(item);
+ }catch(error){
+  alert("Update failed: "+error.message);
+ }
 }
 
 
-});
+async function deleteEntry(id){
+ if(!confirm("Delete this entry?")) return;
 
 
-saveData(data);
-
-
-Object.values(changedRows).forEach(row=>{
-
-
-queueOperation({
-type:"upsert",
-row:row
-});
-
-
-});
-
-
-editMode=false;
-
-
-renderTable();
-
-
+ try{
+  await entriesRef.child(id).remove();
+ }catch(error){
+  alert("Delete failed: "+error.message);
+ }
 }
-
-
-
-
-/* TOTALS */
-
-
-function updateTotal(){
-
-
-let all=getData();
-
-
-let filtered=getFilteredData();
-
-
-let totalAll=all.reduce(
-(sum,row)=>sum+(parseFloat(row[2])||0),0
-);
-
-
-let totalFiltered=filtered.reduce(
-(sum,row)=>sum+(parseFloat(row[2])||0),0
-);
-
-
-let today=new Date();
-
-
-today.setHours(23,59,59,999);
-
-
-let tenDaysAgo=new Date();
-
-
-tenDaysAgo.setDate(today.getDate()-9);
-tenDaysAgo.setHours(0,0,0,0);
-
-
-let last10=all.filter(row=>{
-
-
-let d=new Date(row[0]+"T00:00:00");
-
-
-return d>=tenDaysAgo && d<=today;
-
-
-});
-
-
-let total10=last10.reduce(
-(sum,row)=>sum+(parseFloat(row[2])||0),0
-);
-
-
-let avg10=(total10/10).toFixed(2);
-
-
-document.getElementById("totalAll").textContent=totalAll;
-
-
-document.getElementById("totalFiltered").textContent=
-totalFiltered+" | Entries: "+filtered.length;
-
-
-document.getElementById("avg10").textContent=avg10;
-
-
-}
-
-
-
-
-/* PASSWORD */
-
-
-function verifyPassword(callback){
-
-
-let password=prompt("Enter password:");
-
-
-if(password===PASSWORD){
-
-
-callback();
-
-
-}else{
-
-
-alert("Wrong password");
-
-
-}
-
-
-}
-
-
 
 
 /* CLEAR ALL */
+async function clearAll(){
+ const password = prompt("Enter password to clear all Goods Out data:");
+ if(password !== PASSWORD){
+  alert("Incorrect password.");
+  return;
+ }
 
 
-async function clearData(){
+ if(!confirm("Delete ALL Goods Out entries from Firebase and all synced phones?")) return;
 
 
-if(!confirm("Delete ALL Goods Out records from both phones?")) return;
+ try{
+  await entriesRef.remove();
+  alert("All Goods Out entries deleted.");
+ }catch(error){
+  alert("Clear failed: "+error.message);
+ }
+}
 
 
-try{
+/* FILTERING */
+function getFilteredData(){
+ const search = $("search").value.trim().toLowerCase();
+ const from = $("fromDate").value;
+ const to = $("toDate").value;
 
 
-await remoteRef.remove();
+ let include = search;
+ let exclude = "";
 
 
-saveData([]);
-saveQueue([]);
+ if(search.includes("#")){
+  const parts = search.split("#");
+  include = parts[0].trim();
+  exclude = parts.slice(1).join(" ").trim();
+ }
 
 
-editMode=false;
+ return dataList.filter(row=>{
+  const date = String(row[0] || "");
+  const text = row.slice(0,5).join(" ").toLowerCase();
 
 
-renderTable();
+  if(from && date<from) return false;
+  if(to && date>to) return false;
+  if(include && !text.includes(include)) return false;
+  if(exclude && text.includes(exclude)) return false;
 
 
-alert("Goods Out data cleared successfully");
+  return true;
+ });
+}
 
 
-}catch(error){
+function clearFilters(){
+ $("search").value = "";
+ $("fromDate").value = "";
+ $("toDate").value = "";
+ render();
+}
 
 
-alert("Clear failed: "+error.message);
+/* RENDER */
+function render(){
+ if(isLoading) return;
+
+
+ sortData();
+
+
+ const filtered = getFilteredData();
+ const totalAll = dataList.reduce((sum,row)=>sum+(Number(row[2])||0),0);
+ const totalFiltered = filtered.reduce((sum,row)=>sum+(Number(row[2])||0),0);
+
+
+ $("totalAll").textContent = totalAll.toLocaleString("en-IN");
+ $("totalFiltered").textContent = totalFiltered.toLocaleString("en-IN");
+ $("entryCount").textContent = filtered.length;
+
+
+ const today = new Date();
+ today.setHours(0,0,0,0);
+ const tenDaysAgo = new Date(today);
+ tenDaysAgo.setDate(today.getDate()-9);
+
+
+ const recent = dataList.filter(row=>{
+  const d = new Date(String(row[0])+"T00:00:00");
+  return !isNaN(d) && d>=tenDaysAgo && d<=today;
+ });
+
+
+ const recentTotal = recent.reduce((sum,row)=>sum+(Number(row[2])||0),0);
+ $("avg10").textContent = (recentTotal/10).toLocaleString("en-IN",{maximumFractionDigits:2});
+
+
+ const container = $("entries");
+ container.innerHTML = "";
+
+
+ if(!filtered.length){
+  container.innerHTML = "<p>No entries found.</p>";
+  return;
+ }
+
+
+ filtered.forEach(row=>{
+  const [date,village,weight,receipt,car,id] = row;
+  const div = document.createElement("div");
+  div.className = "entry";
+
+
+  if(editMode){
+   div.innerHTML = `
+    <div><b>Receipt: ${escapeHTML(receipt)}</b></div>
+    <div class="row">
+     <input type="date" id="editDate_${id}" value="${escapeAttr(date)}">
+     <input id="editVillage_${id}" value="${escapeAttr(village)}" placeholder="Village">
+     <input type="number" id="editWeight_${id}" value="${Number(weight)||0}" placeholder="Weight">
+     <input id="editReceipt_${id}" value="${escapeAttr(receipt)}" placeholder="Receipt">
+     <input id="editCar_${id}" value="${escapeAttr(car)}" placeholder="Car">
+    </div>
+    <div class="actions">
+     <button onclick="saveEdit('${escapeAttr(id)}')">Save</button>
+     <button class="danger" onclick="deleteEntry('${escapeAttr(id)}')">Delete</button>
+    </div>
+   `;
+  }else{
+   div.innerHTML = `
+    <b>${escapeHTML(village)}</b> | ${escapeHTML(date)}
+    <br><small>Receipt: ${escapeHTML(receipt)} | Car: ${escapeHTML(car)}</small>
+    <br><strong>Weight: ${Number(weight||0).toLocaleString("en-IN")}</strong>
+   `;
+  }
+
+
+  container.appendChild(div);
+ });
+
+
+ updateVillageList();
+}
+
+
+function escapeHTML(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+
+function escapeAttr(value){
+ return escapeHTML(value);
+}
+
+
+/* VILLAGE SUGGESTIONS */
+function updateVillageList(){
+ const names = new Set(villageOrder);
+
+
+ dataList.forEach(row=>{
+  if(row[1]) names.add(String(row[1]).toUpperCase());
+ });
+
+
+ $("villages").innerHTML = "";
+
+
+ [...names].forEach(name=>{
+  const option = document.createElement("option");
+  option.value = name;
+  $("villages").appendChild(option);
+ });
 
 
 }
 
 
-}
-
-
-
-
-/* EXCEL DOWNLOAD */
-
-
+/* EXCEL EXPORT */
 function downloadExcel(){
+ const filtered = getFilteredData();
 
 
-let rows=getFilteredData();
+ if(!filtered.length){
+  alert("No data to download.");
+  return;
+ }
 
 
-if(rows.length===0){
+ const rows = [
+  ["Date","Village","Weight","Receipt","Car"],
+  ...filtered.map(row=>row.slice(0,5))
+ ];
 
 
-alert("No data");
+ const worksheet = XLSX.utils.aoa_to_sheet(rows);
+ const workbook = XLSX.utils.book_new();
+ XLSX.utils.book_append_sheet(workbook,worksheet,"Goods Out");
 
 
-return;
-
-
+ XLSX.writeFile(workbook,"Gadhvi_Goods_Out.xlsx");
 }
 
 
-let ws=XLSX.utils.aoa_to_sheet([
+/* FILTER EVENTS */
+["search","fromDate","toDate"].forEach(id=>{
+ $(id).addEventListener("input",render);
+});
 
 
-["Date","Village","Weight","Receipt","Car"],
-
-
-...rows.map(row=>row.slice(0,5))
-
-
-]);
-
-
-let wb=XLSX.utils.book_new();
-
-
-XLSX.utils.book_append_sheet(wb,ws,"Goods Out");
-
-
-XLSX.writeFile(wb,"project1_goods_out.xlsx");
-
-
-}
-
-
+setToday();
+render();
 </script>
 
 
