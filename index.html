@@ -18,40 +18,84 @@ font-family:Arial;
 text-align:center;
 margin:15px;
 }
+
+
 input,button{
 padding:10px;
 margin:5px;
 text-transform:uppercase;
 }
+
+
 button{cursor:pointer}
+
+
 .table-container{overflow-x:auto}
+
+
 table{
 width:100%;
 border-collapse:collapse;
 margin-top:20px;
 min-width:1000px;
 }
+
+
 th,td{
 border:1px solid black;
 padding:8px;
 }
+
+
 th{background:#f4f4f4}
+
+
 .total-box{
 margin-top:10px;
 font-weight:bold;
 }
+
+
 .edit-mode{background:#fff3cd}
+
+
 #loginBox{
 max-width:350px;
 margin:50px auto;
 padding:20px;
 border:1px solid #ccc;
+border-radius:10px;
 }
-#loginBox input{width:90%;box-sizing:border-box}
+
+
+#loginBox input{
+width:90%;
+box-sizing:border-box;
+text-transform:none;
+}
+
+
+#loginMessage{
+color:red;
+font-weight:bold;
+overflow-wrap:anywhere;
+}
+
+
+#syncStatus{
+font-weight:bold;
+margin:10px;
+}
+
+
 #app{display:none}
-#syncStatus{font-weight:bold;margin:10px}
+
+
 @media(max-width:600px){
-input,button{width:90%;box-sizing:border-box}
+input,button{
+width:90%;
+box-sizing:border-box;
+}
 }
 </style>
 </head>
@@ -60,19 +104,45 @@ input,button{width:90%;box-sizing:border-box}
 <body>
 
 
+<!-- LOGIN -->
+
+
 <div id="loginBox">
+
+
 <h2>Goods Out Login</h2>
-<input type="email" id="emailInput" placeholder="Firebase Email">
-<input type="password" id="passwordInput" placeholder="Firebase Password">
-<button onclick="login()">Login</button>
+
+
+<input type="email"
+id="emailInput"
+placeholder="Firebase Email"
+autocomplete="username">
+
+
+<input type="password"
+id="passwordInput"
+placeholder="Firebase Password"
+autocomplete="current-password">
+
+
+<button type="button" id="loginButton">Login</button>
+
+
 <p id="loginMessage"></p>
+
+
 </div>
+
+
+<!-- MAIN APP -->
 
 
 <div id="app">
 
 
 <h2>Project 1 - Goods Going Out</h2>
+
+
 <div id="syncStatus">Connecting...</div>
 
 
@@ -96,23 +166,30 @@ input,button{width:90%;box-sizing:border-box}
 <br>
 
 
-<button onclick="addData()">Add</button>
-<button onclick="downloadExcel()">Download Excel</button>
-<button onclick="enableEditMode()">Enable Edit</button>
-<button onclick="verifyPassword(clearData)">Clear All</button>
-<button onclick="logout()">Logout</button>
+<button type="button" onclick="addData()">Add</button>
+<button type="button" onclick="downloadExcel()">Download Excel</button>
+<button type="button" onclick="enableEditMode()">Enable Edit</button>
+<button type="button" onclick="verifyPassword(clearData)">Clear All</button>
+<button type="button" onclick="logout()">Logout</button>
 
 
 <br><br>
 
 
-<input type="text" id="searchInput"
+<input type="text"
+id="searchInput"
 placeholder="Search or #exclude"
 onkeyup="renderTable()">
 
 
-<input type="date" id="fromDate" onchange="renderTable()">
-<input type="date" id="toDate" onchange="renderTable()">
+<input type="date"
+id="fromDate"
+onchange="renderTable()">
+
+
+<input type="date"
+id="toDate"
+onchange="renderTable()">
 
 
 <div class="total-box">
@@ -144,6 +221,8 @@ Avg Last 10 Days: <span id="avg10">0</span>
 
 
 <script>
+
+
 /* FIREBASE CONFIGURATION */
 
 
@@ -158,64 +237,185 @@ appId: "1:1099101250569:web:db42bfa88ae502af7304d8"
 };
 
 
-firebase.initializeApp(firebaseConfig);
-
-
-const auth = firebase.auth();
-const database = firebase.database();
-
-
 const STORAGE_KEY = "dataList";
 const QUEUE_KEY = "project1PendingOps";
-const MIGRATION_KEY = "project1FirebaseMigrated";
 const PASSWORD = "3532";
 
 
-const remoteRef = database.ref("project1/entries");
+let auth;
+let database;
+let remoteRef;
+
+
+let editMode = false;
+let syncing = false;
+let syncStarted = false;
 
 
 const villageOrder = [
-"MUNDRA","SADAU","KAPAYA","BAROI","VANDH",
-"GOYAR","SHEKHADIYA","LUNI","RAGA",
-"HAMIRAMORA","MANGRA","BORANA"
+"MUNDRA",
+"SADAU",
+"KAPAYA",
+"BAROI",
+"VANDH",
+"GOYAR",
+"SHEKHADIYA",
+"LUNI",
+"RAGA",
+"HAMIRAMORA",
+"MANGRA",
+"BORANA"
 ];
 
 
 let villageListData = [...villageOrder];
-let editMode = false;
-let syncStarted = false;
-let syncing = false;
-
-
-/* AUTHENTICATION */
 
 
 
 
-function login(){
-    const email = document.getElementById("emailInput").value.trim();
-    const password = document.getElementById("passwordInput").value;
-    const message = document.getElementById("loginMessage");
+/* INITIALIZE FIREBASE */
 
 
-    if(!email || !password){
-        message.textContent = "Enter email and password";
-        return;
-    }
+try{
 
 
-    message.textContent = "Logging in...";
-
-
-    auth.signInWithEmailAndPassword(email, password)
-    .then(()=>{
-        message.textContent = "Login successful!";
-    })
-    .catch(error=>{
-        console.error("Login error:", error);
-        message.textContent = error.code + ": " + error.message;
-    });
+if(!firebase.apps.length){
+firebase.initializeApp(firebaseConfig);
 }
+
+
+auth = firebase.auth();
+database = firebase.database();
+
+
+remoteRef = database.ref("project1/entries");
+
+
+}catch(error){
+
+
+document.getElementById("loginMessage").textContent =
+"Firebase initialization error: " + error.message;
+
+
+}
+
+
+
+
+/* LOGIN BUTTON */
+
+
+document.getElementById("loginButton").addEventListener("click",login);
+
+
+document.getElementById("passwordInput").addEventListener("keydown",event=>{
+if(event.key==="Enter") login();
+});
+
+
+async function login(){
+
+
+const email = document.getElementById("emailInput").value.trim();
+const password = document.getElementById("passwordInput").value;
+
+
+const message = document.getElementById("loginMessage");
+const button = document.getElementById("loginButton");
+
+
+if(!auth){
+message.textContent="Firebase failed to initialize. Check internet connection.";
+return;
+}
+
+
+if(!email || !password){
+message.textContent="Enter email and password.";
+return;
+}
+
+
+button.disabled=true;
+button.textContent="Logging in...";
+message.style.color="blue";
+message.textContent="Connecting to Firebase...";
+
+
+try{
+
+
+await auth.signInWithEmailAndPassword(email,password);
+
+
+message.style.color="green";
+message.textContent="Login successful!";
+
+
+}catch(error){
+
+
+console.error("Firebase login error:",error);
+
+
+message.style.color="red";
+message.textContent=error.code + ": " + error.message;
+
+
+}finally{
+
+
+button.disabled=false;
+button.textContent="Login";
+
+
+}
+
+
+}
+
+
+
+
+/* AUTH STATE */
+
+
+auth.onAuthStateChanged(async user=>{
+
+
+if(user){
+
+
+document.getElementById("loginBox").style.display="none";
+document.getElementById("app").style.display="block";
+
+
+if(!syncStarted){
+syncStarted=true;
+await startSync();
+}
+
+
+}else{
+
+
+syncStarted=false;
+
+
+if(remoteRef){
+remoteRef.off();
+}
+
+
+document.getElementById("loginBox").style.display="block";
+document.getElementById("app").style.display="none";
+
+
+}
+
+
+});
 
 
 
@@ -225,25 +425,9 @@ auth.signOut();
 }
 
 
-auth.onAuthStateChanged(async user=>{
-if(user){
-document.getElementById("loginBox").style.display="none";
-document.getElementById("app").style.display="block";
 
 
-if(!syncStarted){
-syncStarted=true;
-await startSync();
-}
-}else{
-syncStarted=false;
-document.getElementById("loginBox").style.display="block";
-document.getElementById("app").style.display="none";
-}
-});
-
-
-/* LOCAL DATA */
+/* LOCAL STORAGE */
 
 
 function makeId(){
@@ -253,12 +437,14 @@ Math.random().toString(36).substring(2,9);
 
 
 function getData(){
+
+
 let data=[];
 
 
 try{
 data=JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
-}catch(e){
+}catch(error){
 data=[];
 }
 
@@ -267,9 +453,9 @@ let changed=false;
 
 
 data=data.map(row=>{
-if(!Array.isArray(row)){
-return row;
-}
+
+
+if(!Array.isArray(row)) return row;
 
 
 while(row.length<5) row.push("");
@@ -282,15 +468,19 @@ changed=true;
 
 
 return row;
+
+
 });
 
 
 if(changed){
-localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
+saveData(data);
 }
 
 
 return data;
+
+
 }
 
 
@@ -299,15 +489,21 @@ localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
 }
 
 
+
+
 /* OFFLINE QUEUE */
 
 
 function getQueue(){
+
+
 try{
 return JSON.parse(localStorage.getItem(QUEUE_KEY)) || [];
-}catch(e){
+}catch(error){
 return [];
 }
+
+
 }
 
 
@@ -317,23 +513,42 @@ localStorage.setItem(QUEUE_KEY,JSON.stringify(queue));
 
 
 function queueOperation(operation){
+
+
 let queue=getQueue();
+
+
 queue.push(operation);
+
+
 saveQueue(queue);
+
+
 flushQueue();
+
+
 }
 
 
 async function flushQueue(){
+
+
 if(!auth.currentUser || syncing || !navigator.onLine) return;
 
 
 syncing=true;
+updateSyncStatus();
 
 
 try{
+
+
 while(true){
+
+
 let queue=getQueue();
+
+
 if(queue.length===0) break;
 
 
@@ -341,50 +556,71 @@ let operation=queue[0];
 
 
 if(operation.type==="upsert"){
+
+
 await remoteRef.child(operation.row[5]).set(operation.row);
+
+
 }else if(operation.type==="delete"){
+
+
 await remoteRef.child(operation.id).remove();
+
+
 }
 
 
 queue.shift();
+
+
 saveQueue(queue);
+
+
 }
+
+
 }catch(error){
-console.error(error);
-}catchEnd();
 
 
-return;
-}
+console.error("Sync error:",error);
+
+
+}finally{
 
 
 syncing=false;
 updateSyncStatus();
+
+
 }
 
 
-function catchEnd(){
-syncing=false;
-updateSyncStatus();
 }
 
 
 window.addEventListener("online",flushQueue);
 
 
-/* FIREBASE SYNC */
+
+
+/* FIREBASE SYNCHRONIZATION */
 
 
 async function startSync(){
+
+
 updateSyncStatus("Connecting to Firebase...");
 
 
 try{
+
+
 await migrateLocalData();
 
 
 remoteRef.on("value",snapshot=>{
+
+
 let remoteData=snapshot.val() || {};
 
 
@@ -397,19 +633,43 @@ let queue=getQueue();
 
 
 queue.forEach(operation=>{
+
+
 if(operation.type==="upsert"){
+
+
 rows=rows.filter(row=>row[5]!==operation.row[5]);
 rows.push(operation.row);
+
+
 }else if(operation.type==="delete"){
+
+
 rows=rows.filter(row=>row[5]!==operation.id);
+
+
 }
+
+
 });
 
 
 saveData(rows);
+
+
 loadVillageList();
 renderTable();
+
+
 updateSyncStatus();
+
+
+},error=>{
+
+
+updateSyncStatus("Database error: "+error.message);
+
+
 });
 
 
@@ -417,20 +677,37 @@ await flushQueue();
 
 
 }catch(error){
+
+
 console.error(error);
+
+
 updateSyncStatus("Sync error: "+error.message);
+
+
 }
+
+
 }
+
+
+
+
+/* FIRST LOGIN DATA MIGRATION */
 
 
 async function migrateLocalData(){
-let localData=getData();
 
 
 updateSyncStatus("Checking existing data...");
 
 
+let localData=getData();
+
+
 const snapshot=await remoteRef.once("value");
+
+
 const remoteData=snapshot.val() || {};
 
 
@@ -438,23 +715,40 @@ let updates={};
 
 
 localData.forEach(row=>{
+
+
 if(!remoteData[row[5]]){
+
+
 updates[row[5]]=row;
+
+
 }
+
+
 });
 
 
 if(Object.keys(updates).length){
+
+
 await remoteRef.update(updates);
+
+
 }
 
 
-localStorage.setItem(MIGRATION_KEY,"yes");
 }
+
+
 
 
 function updateSyncStatus(message){
+
+
 let status=document.getElementById("syncStatus");
+
+
 if(!status) return;
 
 
@@ -465,40 +759,82 @@ return;
 
 
 if(!navigator.onLine){
+
+
 status.textContent="Offline - Changes saved on this phone";
+
+
 }else if(syncing || getQueue().length){
+
+
 status.textContent="Syncing...";
+
+
 }else{
+
+
 status.textContent="Connected - Data synced";
-}
+
+
 }
 
 
-/* DATE AND VILLAGES */
+}
+
+
+
+
+/* DATE AND VILLAGE LIST */
 
 
 function getToday(){
+
+
 let d=new Date();
+
+
 let offset=d.getTimezoneOffset();
+
+
 d=new Date(d.getTime()-offset*60000);
+
+
 return d.toISOString().split("T")[0];
+
+
 }
 
 
 function loadVillageList(){
+
+
 let list=document.getElementById("villageList");
+
+
 list.innerHTML="";
 
 
 villageListData.forEach(v=>{
+
+
 let opt=document.createElement("option");
+
+
 opt.value=v;
+
+
 list.appendChild(opt);
+
+
 });
+
+
 }
 
 
 window.onload=function(){
+
+
 let today=getToday();
 
 
@@ -519,14 +855,22 @@ weightInput.focus();
 carInput.addEventListener("change",()=>{
 weightInput.focus();
 });
+
+
 };
 
 
-/* SORTING AND FILTERING */
+
+
+/* SORTING */
 
 
 function sortData(data){
+
+
 return data.sort((a,b)=>{
+
+
 if(a[0]!==b[0]){
 return a[0].localeCompare(b[0]);
 }
@@ -540,30 +884,52 @@ if(va===-1) va=999;
 if(vb===-1) vb=999;
 
 
-if(va!==vb) return va-vb;
-
-
-return Number(a[3]||0)-Number(b[3]||0);
-});
+if(va!==vb){
+return va-vb;
 }
 
 
+return Number(a[3]||0)-Number(b[3]||0);
+
+
+});
+
+
+}
+
+
+
+
+/* SEARCH AND DATE FILTER */
+
+
 function getFilteredData(){
+
+
 let data=sortData(getData());
 
 
-let search=searchInput.value.toLowerCase().trim();
-let from=fromDate.value;
-let to=toDate.value;
+let search=document.getElementById("searchInput").value.toLowerCase().trim();
+
+
+let from=document.getElementById("fromDate").value;
+let to=document.getElementById("toDate").value;
 
 
 let words=search.split(" ").filter(Boolean);
+
+
 let includeWords=words.filter(w=>!w.startsWith("#"));
-let excludeWords=words.filter(w=>w.startsWith("#"))
+
+
+let excludeWords=words
+.filter(w=>w.startsWith("#"))
 .map(w=>w.substring(1));
 
 
 return data.filter(row=>{
+
+
 let text=row.join(" ").toLowerCase();
 
 
@@ -582,41 +948,43 @@ if(to && row[0]>to) return false;
 
 
 return true;
+
+
 });
+
+
 }
+
+
 
 
 /* ADD DATA */
 
 
 function addData(){
+
+
 let data=getData();
 
 
-let village=villageInput.value.toUpperCase().trim();
+let village=document.getElementById("villageInput").value.toUpperCase().trim();
 
 
-let row=[
-dateInput.value,
-village,
-weightInput.value,
-receiptInput.value,
-carInput.value.toUpperCase().trim(),
-makeId()
-];
+let weight=document.getElementById("weightInput").value;
+let receipt=document.getElementById("receiptInput").value;
+let car=document.getElementById("carInput").value.toUpperCase().trim();
+let date=document.getElementById("dateInput").value;
 
 
-if(!dateInput.value || !weightInput.value){
+if(!date || !weight){
 alert("Date and Weight required");
 return;
 }
 
 
-if(receiptInput.value){
-if(data.some(r=>String(r[3])===String(receiptInput.value))){
+if(receipt && data.some(row=>String(row[3])===String(receipt))){
 alert("Duplicate receipt!");
 return;
-}
 }
 
 
@@ -626,28 +994,51 @@ loadVillageList();
 }
 
 
+let row=[
+date,
+village,
+weight,
+receipt,
+car,
+makeId()
+];
+
+
 data.push(row);
+
+
 saveData(data);
 
 
-queueOperation({type:"upsert",row:row});
+queueOperation({
+type:"upsert",
+row:row
+});
 
 
-villageInput.value="";
-weightInput.value="";
-receiptInput.value="";
-carInput.value="";
+document.getElementById("villageInput").value="";
+document.getElementById("weightInput").value="";
+document.getElementById("receiptInput").value="";
+document.getElementById("carInput").value="";
 
 
 renderTable();
+
+
 }
+
+
 
 
 /* DISPLAY TABLE */
 
 
 function renderTable(){
+
+
 let tbody=document.getElementById("dataList");
+
+
 tbody.innerHTML="";
 
 
@@ -655,67 +1046,123 @@ let filtered=getFilteredData();
 
 
 filtered.forEach(row=>{
+
+
 let tr=document.createElement("tr");
 
 
 for(let colIndex=0;colIndex<5;colIndex++){
+
+
 let td=document.createElement("td");
 
 
 if(editMode){
+
+
 let input=document.createElement("input");
+
+
 input.value=row[colIndex] || "";
 input.dataset.id=row[5];
 input.dataset.col=colIndex;
+
+
 td.appendChild(input);
+
+
 td.classList.add("edit-mode");
+
+
 }else{
+
+
 td.textContent=row[colIndex] || "";
+
+
 }
 
 
 tr.appendChild(td);
+
+
 }
 
 
 tbody.appendChild(tr);
+
+
 });
 
 
 if(editMode){
+
+
 let tr=document.createElement("tr");
+
+
 let td=document.createElement("td");
+
+
 td.colSpan=5;
 
 
 let button=document.createElement("button");
+
+
 button.textContent="Save All Changes";
+
+
 button.onclick=saveAllEdits;
 
 
 td.appendChild(button);
+
+
 tr.appendChild(td);
+
+
 tbody.appendChild(tr);
+
+
 }
 
 
 updateTotal();
+
+
 }
 
 
-/* EDIT DATA */
+
+
+/* EDIT MODE */
 
 
 function enableEditMode(){
+
+
 verifyPassword(()=>{
+
+
 editMode=true;
+
+
 renderTable();
+
+
 });
+
+
 }
 
 
 function saveAllEdits(){
+
+
 let data=getData();
+
+
 let inputs=document.querySelectorAll("#dataList input");
 
 
@@ -723,7 +1170,11 @@ let changedRows={};
 
 
 inputs.forEach(input=>{
+
+
 let id=input.dataset.id;
+
+
 let col=parseInt(input.dataset.col);
 
 
@@ -731,9 +1182,17 @@ let index=data.findIndex(row=>row[5]===id);
 
 
 if(index!==-1){
+
+
 data[index][col]=input.value.toUpperCase();
+
+
 changedRows[id]=data[index];
+
+
 }
+
+
 });
 
 
@@ -741,20 +1200,37 @@ saveData(data);
 
 
 Object.values(changedRows).forEach(row=>{
-queueOperation({type:"upsert",row:row});
+
+
+queueOperation({
+type:"upsert",
+row:row
+});
+
+
 });
 
 
 editMode=false;
+
+
 renderTable();
+
+
 }
+
+
 
 
 /* TOTALS */
 
 
 function updateTotal(){
+
+
 let all=getData();
+
+
 let filtered=getFilteredData();
 
 
@@ -769,17 +1245,27 @@ let totalFiltered=filtered.reduce(
 
 
 let today=new Date();
+
+
 today.setHours(23,59,59,999);
 
 
 let tenDaysAgo=new Date();
+
+
 tenDaysAgo.setDate(today.getDate()-9);
 tenDaysAgo.setHours(0,0,0,0);
 
 
 let last10=all.filter(row=>{
+
+
 let d=new Date(row[0]+"T00:00:00");
+
+
 return d>=tenDaysAgo && d<=today;
+
+
 });
 
 
@@ -799,68 +1285,131 @@ totalFiltered+" | Entries: "+filtered.length;
 
 
 document.getElementById("avg10").textContent=avg10;
+
+
 }
 
 
-/* PASSWORD AND CLEAR */
+
+
+/* PASSWORD */
 
 
 function verifyPassword(callback){
+
+
 let password=prompt("Enter password:");
 
 
 if(password===PASSWORD){
+
+
 callback();
+
+
 }else{
+
+
 alert("Wrong password");
+
+
 }
+
+
 }
+
+
+
+
+/* CLEAR ALL */
 
 
 async function clearData(){
+
+
 if(!confirm("Delete ALL Goods Out records from both phones?")) return;
 
 
 try{
+
+
 await remoteRef.remove();
-localStorage.removeItem(STORAGE_KEY);
+
+
+saveData([]);
 saveQueue([]);
+
+
 editMode=false;
+
+
 renderTable();
-alert("Goods Out data cleared");
+
+
+alert("Goods Out data cleared successfully");
+
+
 }catch(error){
+
+
 alert("Clear failed: "+error.message);
-}
+
+
 }
 
 
-/* EXCEL */
+}
+
+
+
+
+/* EXCEL DOWNLOAD */
 
 
 function downloadExcel(){
+
+
 let rows=getFilteredData();
 
 
 if(rows.length===0){
+
+
 alert("No data");
+
+
 return;
+
+
 }
 
 
 let ws=XLSX.utils.aoa_to_sheet([
+
+
 ["Date","Village","Weight","Receipt","Car"],
+
+
 ...rows.map(row=>row.slice(0,5))
+
+
 ]);
 
 
 let wb=XLSX.utils.book_new();
+
+
 XLSX.utils.book_append_sheet(wb,ws,"Goods Out");
 
 
 XLSX.writeFile(wb,"project1_goods_out.xlsx");
+
+
 }
 
 
 </script>
+
+
 </body>
 </html>
