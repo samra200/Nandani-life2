@@ -190,24 +190,34 @@ let syncing = false;
 /* AUTHENTICATION */
 
 
+
+
 function login(){
-const email = document.getElementById("emailInput").value.trim();
-const password = document.getElementById("passwordInput").value;
+    const email = document.getElementById("emailInput").value.trim();
+    const password = document.getElementById("passwordInput").value;
+    const message = document.getElementById("loginMessage");
 
 
-if(!email || !password){
-document.getElementById("loginMessage").textContent =
-"Enter email and password";
-return;
+    if(!email || !password){
+        message.textContent = "Enter email and password";
+        return;
+    }
+
+
+    message.textContent = "Logging in...";
+
+
+    auth.signInWithEmailAndPassword(email, password)
+    .then(()=>{
+        message.textContent = "Login successful!";
+    })
+    .catch(error=>{
+        console.error("Login error:", error);
+        message.textContent = error.code + ": " + error.message;
+    });
 }
 
 
-auth.signInWithEmailAndPassword(email,password)
-.catch(error=>{
-document.getElementById("loginMessage").textContent =
-error.message;
-});
-}
 
 
 function logout(){
